@@ -398,7 +398,7 @@ window.sendData = async function() {
 		try {
 			const newPost = publishedPost; // 剛附加的文章
 			if (newPost) {
-				const { buildArticleHtml, getCombinedId, initSiteBase } = await import('/Javascript/buildArticle.js?v=20261204c');
+				const { buildArticleHtml, getCombinedId, initSiteBase } = await import('/Javascript/buildArticle.js?v=20261205');
 				try {
 					const cfg = await (await import('/Javascript/global.js')).getIni('/settings/global.ini');
 					if (cfg && cfg.SITE_BASE) initSiteBase(cfg.SITE_BASE);

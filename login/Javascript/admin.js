@@ -1,6 +1,6 @@
 import { getIni, getCombinedId } from '/Javascript/global.js?v=20261124c';
 import { buildSitemapXml, buildSitemapHtml } from '/Javascript/sitemap.js?v=20261204d';
-import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261204c';
+import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261205';
 import { GITHUB_USER, JSON_REPO, ghHeaders, toB64, fromB64, fetchJson, netInfo } from '/Javascript/adminCommon.js?v=20261212';
 import { getSupabase } from './adminAuth.js?v=20261212';
 

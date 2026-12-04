@@ -80,13 +80,36 @@ export function isPublished(post) {
 function plainText(raw) {
 	return String(raw == null ? '' : raw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
-function descOf(raw) {
-	const plain = plainText(raw);
-	if (plain.length <= 150) return plain;
-	const slice = plain.slice(0, 150);
-	// 不要切在 emoji 的代理對中間
+function safeTruncate(str, maxLen) {
+	if (str.length <= maxLen) return str;
+	const slice = str.slice(0, maxLen);
 	const last = slice.charCodeAt(slice.length - 1);
-	return ((last >= 0xD800 && last <= 0xDBFF) ? plain.slice(0, 149) : slice) + '…';
+	return ((last >= 0xD800 && last <= 0xDBFF) ? str.slice(0, maxLen - 1) : slice) + '…';
+}
+
+export function descOf(raw) {
+	const plain = plainText(raw);
+	return safeTruncate(plain, 150);
+}
+
+export function seoTitleOf(post) {
+	const rawTitle = String((post && post['標題']) || '').trim();
+	const customSub = rawTitle.replace(/^【[^】]*】\s*/, '').trim();
+	if (customSub) return safeTruncate(customSub, 30);
+
+	const rawBody = String((post && post['貼文內容']) || '').replace(/<[^>]*>/g, '');
+	const lines = rawBody
+		.split(/\r?\n/)
+		.map(s => s.trim())
+		.filter(s => s !== '' && !/^[#＃]/.test(s));
+	if (lines.length === 0) return rawTitle || '鬼磕頭日誌';
+
+	let combined = lines[0];
+	if (combined.length <= 14 && lines.length > 1) {
+		const hasEndPunct = /[？?!！。，,；;：:…~～]$/.test(combined);
+		combined = hasEndPunct ? (combined + lines[1]) : (combined + ' ' + lines[1]);
+	}
+	return safeTruncate(combined, 30);
 }
 
 function absoluteImg(src) {
@@ -268,11 +291,7 @@ function buildPrevNextHtml(post, allPosts) {
 	const next = idx < pubList.length - 1 ? pubList[idx + 1] : null;
 	if (!prev && !next) return '';
 
-	const labelOf = (p) => {
-		const t = String(p['標題'] || '無標題').trim();
-		const snippet = plainText(p['貼文內容'] || '').slice(0, 18);
-		return snippet ? `${t} ${snippet}…` : t;
-	};
+	const labelOf = (p) => seoTitleOf(p);
 	const prevHtml = prev
 		? `<a class="art-nav-link" href="/ghoststory/article/${encodeURIComponent(getCombinedId(prev))}.html"><span class="art-nav-dir">← 上一篇</span><span class="art-nav-title">${escapeHtml(labelOf(prev))}</span></a>`
 		: `<div></div>`;
@@ -395,7 +414,8 @@ export function buildArticleHtml(post, allPosts = null) {
 	if (!post || !post['PostID']) return null;
 
 	const id = getCombinedId(post);
-	const title = String(post['標題'] || '鬼磕頭日誌');
+	const displayTitle = String(post['標題'] || '鬼磕頭日誌');
+	const seoTitle = seoTitleOf(post);
 	const desc = descOf(post['貼文內容']) || '穿梭陰陽，紀錄最真實的靈界對話。';
 	const pageUrl = `${siteBase()}/ghoststory/article/${encodeURIComponent(id)}.html`;
 	const imgData = String(post['圖片網址'] || post['圖片'] || '');
@@ -408,7 +428,7 @@ export function buildArticleHtml(post, allPosts = null) {
 	const jsonLdObj = {
 		'@context': 'https://schema.org',
 		'@type': 'BlogPosting',
-		headline: title,
+		headline: seoTitle,
 		description: desc,
 		image: [firstImg],
 		author: { '@type': 'Person', name: '鬼磕頭' },
@@ -426,27 +446,27 @@ export function buildArticleHtml(post, allPosts = null) {
 	let scheduledScript = '';
 
 	if (published) {
-		imgTags = imgs.map(src => `<img src="${escapeHtml(rootRelAll(absoluteImg(src)))}" class="full-img" alt="${escapeHtml(title)}" loading="lazy">`).join('');
+		imgTags = imgs.map(src => `<img src="${escapeHtml(rootRelAll(absoluteImg(src)))}" class="full-img" alt="${escapeHtml(seoTitle)}" loading="lazy">`).join('');
 		bodyHtml = linkify(post['貼文內容'] || '');
 	} else {
 		const publishMs = parsePublishMs(post);
 		bodyHtml = `<div style="padding:20px 18px; border-radius:8px; border:1px dashed var(--border-color); background:var(--bg-main); color:var(--text-date); font-size:0.95rem; text-align:center;">⏳ 本篇紀實尚未發佈（預計發佈時間：${escapeHtml(dateStr)}），敬請期待。</div>`;
 		if (publishMs !== null) {
-			scheduledScript = '\n' + buildScheduledUnlockScript(post['PostID'], publishMs, title);
+			scheduledScript = '\n' + buildScheduledUnlockScript(post['PostID'], publishMs, seoTitle);
 		}
 	}
 
 	const shareHtml = buildShareBarHtml(pageUrl);
 	const prevNextHtml = buildPrevNextHtml(post, allPosts);
 
-	return `${articleHead({ title, desc, pageUrl, ogType: 'article', imgUrl: firstImg, jsonLdObj })}
+	return `${articleHead({ title: seoTitle, desc, pageUrl, ogType: 'article', imgUrl: firstImg, jsonLdObj })}
     <style>
 ${ARTICLE_STYLE}
     </style>
 </head>
 <body>
 ${ARTICLE_BODY_REGION('/ghoststory/', '紀實首頁')}
-${articleBodyOpen(title, dateStr)}
+${articleBodyOpen(displayTitle, dateStr)}
     <div id="art-images">${imgTags}</div>
     <div id="art-body" class="full-content">${bodyHtml}</div>${shareHtml}${prevNextHtml}
 </div>

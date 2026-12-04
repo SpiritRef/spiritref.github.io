@@ -134,6 +134,8 @@
         /* 按鈕（加深為高對比飽和雅緻暖棕色，對比度 > 6:1） */
         .btn { background: #644c33; color: #ffffff; }
         .btn:hover { background: #4d3a26; }
+        .site-h1 { margin: 0; padding: 0; font-size: 1rem; line-height: 1; font-weight: normal; display: inline-flex; align-items: center; }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     </style>
 
     <!-- 4. Facebook / LINE 分享預覽設定 -->
@@ -155,10 +157,13 @@
 
 <header>
 	<div class="logo">
-		<a href="index.html" style="text-decoration: none;">
-		    <img src="/LogoStamp.png" alt="鬼磕頭印章" width="36" height="35" style="height: 35px; width: 36px; vertical-align: middle; margin-right: 5px;">
-		    <img src="/GhostKowtowWord.png" alt="鬼磕頭" width="99" height="30" style="height: 30px; width: 99px; vertical-align: middle;">
-		</a>
+		<h1 class="site-h1">
+			<a href="index.html" style="text-decoration: none;">
+			    <img src="/LogoStamp.png" alt="鬼磕頭印章" width="36" height="35" style="height: 35px; width: 36px; vertical-align: middle; margin-right: 5px;">
+			    <img src="/GhostKowtowWord.png" alt="鬼磕頭" width="99" height="30" style="height: 30px; width: 99px; vertical-align: middle;">
+			    <span class="sr-only">鬼磕頭 | 靈異紀實．專業靈學服務</span>
+			</a>
+		</h1>
 	</div>
 	
 	<nav>
