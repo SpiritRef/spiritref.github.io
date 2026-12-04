@@ -54,12 +54,17 @@ export function formatDate(raw) {
 	return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function isPublished(post) {
+export function parsePublishMs(post) {
 	const raw = post && post['發佈日期'];
 	const d = (typeof raw === 'number') ? new Date((raw - 25569) * 86400 * 1000)
 		: new Date(String(raw).replace(/\//g, '-').replace(' ', 'T'));
-	if (isNaN(d.getTime())) return true;
-	return d.getTime() <= Date.now();
+	return isNaN(d.getTime()) ? null : d.getTime();
+}
+
+export function isPublished(post) {
+	const ms = parsePublishMs(post);
+	if (ms === null) return true;
+	return ms <= Date.now();
 }
 
 function plainText(raw) {
@@ -226,9 +231,71 @@ function articleBodyOpen(title, dateStr) {
 
 
 
+function buildScheduledUnlockScript(postId, publishMs, title) {
+	return `<script type="module">
+    import { getIni } from '/Javascript/global.js?v=20261122';
+    const POST_ID = ${JSON.stringify(String(postId))};
+    const PUBLISH_MS = ${Number(publishMs)};
+    const TITLE = ${JSON.stringify(String(title))};
+
+    function renderSafeBody(container, text) {
+        container.textContent = '';
+        const urlRe = /(https?:\\/\\/[^\\s<]+)/g;
+        let last = 0, m;
+        while ((m = urlRe.exec(text)) !== null) {
+            if (m.index > last) container.appendChild(document.createTextNode(text.slice(last, m.index)));
+            const a = document.createElement('a');
+            a.href = m[0];
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = m[0];
+            container.appendChild(a);
+            last = urlRe.lastIndex;
+        }
+        if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    async function unlockIfReady() {
+        if (Date.now() < PUBLISH_MS) return;
+        try {
+            let jsonUrl = '/Data/postFB.json';
+            try {
+                const cfg = await getIni('/settings/global.ini');
+                if (cfg && cfg.JsonData) jsonUrl = cfg.JsonData;
+            } catch (e) {}
+            const res = await fetch(jsonUrl, { cache: 'default' });
+            if (!res.ok) return;
+            const posts = await res.json();
+            if (!Array.isArray(posts)) return;
+            const post = posts.find(p => String(p['PostID']) === POST_ID);
+            if (!post) return;
+
+            const imgContainer = document.getElementById('art-images');
+            const bodyContainer = document.getElementById('art-body');
+            if (imgContainer) {
+                imgContainer.textContent = '';
+                const imgData = String(post['圖片網址'] || post['圖片'] || '');
+                imgData.split(/\\r?\\n|\\|/).map(s => s.trim()).filter(Boolean).forEach(src => {
+                    const img = document.createElement('img');
+                    img.src = /^(https?:)?\\/\\//.test(src) ? src : '/ghoststory/' + src.replace(/^\\.\\//, '').replace(/^\\//, '');
+                    img.className = 'full-img';
+                    img.alt = TITLE;
+                    img.loading = 'lazy';
+                    imgContainer.appendChild(img);
+                });
+            }
+            if (bodyContainer) {
+                renderSafeBody(bodyContainer, String(post['貼文內容'] || ''));
+            }
+        } catch (e) { console.warn('自動載入預約內容失敗:', e); }
+    }
+
+    window.addEventListener('DOMContentLoaded', unlockIfReady);
+</script>`;
+}
+
 export function buildArticleHtml(post) {
 	if (!post || !post['PostID']) return null;
-	if (!isPublished(post)) return null;
 
 	const id = getCombinedId(post);
 	const title = String(post['標題'] || '鬼磕頭日誌');
@@ -237,7 +304,23 @@ export function buildArticleHtml(post) {
 	const imgData = String(post['圖片網址'] || post['圖片'] || '');
 	const imgs = imgData.split(/\r?\n|\|/).map(s => s.trim()).filter(Boolean);
 	const firstImg = absoluteImg(imgs[0]) || `${siteBase()}/GhostKowtow.jpg`;
-	const imgTags = imgs.map(src => `<img src="${escapeHtml(rootRelAll(absoluteImg(src)))}" class="full-img" alt="${escapeHtml(title)}" loading="lazy">`).join('');
+
+	const published = isPublished(post);
+	const dateStr = formatDate(post['發佈日期']);
+	let imgTags = '';
+	let bodyHtml = '';
+	let scheduledScript = '';
+
+	if (published) {
+		imgTags = imgs.map(src => `<img src="${escapeHtml(rootRelAll(absoluteImg(src)))}" class="full-img" alt="${escapeHtml(title)}" loading="lazy">`).join('');
+		bodyHtml = linkify(post['貼文內容'] || '');
+	} else {
+		const publishMs = parsePublishMs(post);
+		bodyHtml = `<div style="padding:20px 18px; border-radius:8px; border:1px dashed var(--border-color); background:var(--bg-main); color:var(--text-date); font-size:0.95rem; text-align:center;">⏳ 本篇紀實尚未發佈（預計發佈時間：${escapeHtml(dateStr)}），敬請期待。</div>`;
+		if (publishMs !== null) {
+			scheduledScript = '\n' + buildScheduledUnlockScript(post['PostID'], publishMs, title);
+		}
+	}
 
 	return `${articleHead({ title, desc, pageUrl, ogType: 'article', imgUrl: firstImg })}
     <style>
@@ -246,13 +329,13 @@ ${ARTICLE_STYLE}
 </head>
 <body>
 ${ARTICLE_BODY_REGION('/ghoststory/', '紀實首頁')}
-${articleBodyOpen(title, formatDate(post['發佈日期']))}
+${articleBodyOpen(title, dateStr)}
     <div id="art-images">${imgTags}</div>
-    <div id="art-body" class="full-content">${linkify(post['貼文內容'] || '')}</div>
+    <div id="art-body" class="full-content">${bodyHtml}</div>
 </div>
 
 ${ARTICLE_FOOTER}
-${ARTICLE_INTERACT}
+${ARTICLE_INTERACT}${scheduledScript}
 </body>
 </html>
 `;

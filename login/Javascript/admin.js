@@ -1,6 +1,6 @@
 import { getIni, getCombinedId } from '/Javascript/global.js?v=20261124c';
 import { buildSitemapXml } from '/Javascript/sitemap.js?v=20261124b';
-import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261118';
+import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261204';
 import { GITHUB_USER, JSON_REPO, ghHeaders, toB64, fromB64, fetchJson, netInfo } from '/Javascript/adminCommon.js?v=20261212';
 import { getSupabase } from './adminAuth.js?v=20261212';
 
@@ -174,15 +174,15 @@ async function ghBatchCommit(pat, files, message) {
 	return cj.sha;
 }
 
-// 列出不含發佈內容的靜態頁（文章刪除 / 發佈日期改變 / 取消發佈）；回傳需刪除路徑，由呼叫端一併處理
+// 列出不含對應文章/服務的靜態頁（文章刪除 / 發佈日期改變）；回傳需刪除路徑，由呼叫端一併處理
 async function gcListStaleStatic(pat, posts, services) {
 	const stale = [];
 	try {
-		const published = new Set((posts || []).filter(isPublished).map(p => String(getCombinedId(p)) + '.html'));
+		const validPosts = new Set((posts || []).map(p => String(getCombinedId(p)) + '.html'));
 		const dir = await ghListDir(pat, JSON_REPO, 'ghoststory/article');
 		for (const f of dir) {
 			if (!/^\d+_\d{14}\.html$/.test(f.name)) continue;
-			if (!published.has(f.name)) stale.push(`ghoststory/article/${f.name}`);
+			if (!validPosts.has(f.name)) stale.push(`ghoststory/article/${f.name}`);
 		}
 	} catch (e) { console.warn('GC 文章靜態頁掃描失敗:', e); }
 	try {
