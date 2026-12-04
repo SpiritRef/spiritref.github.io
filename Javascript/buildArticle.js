@@ -341,10 +341,98 @@ ${ARTICLE_INTERACT}${scheduledScript}
 `;
 }
 
+function buildCompendiumUnlockScript(itemId, publishMs, titleText) {
+	return `<script type="module">
+    import { getIni } from '/Javascript/global.js?v=20261122';
+    const ITEM_ID = ${JSON.stringify(String(itemId))};
+    const PUBLISH_MS = ${Number(publishMs)};
+    const TITLE_TEXT = ${JSON.stringify(String(titleText))};
+
+    function renderSafeBody(container, text) {
+        container.textContent = '';
+        const urlRe = /(https?:\\/\\/[^\\s<]+)/g;
+        let last = 0, m;
+        while ((m = urlRe.exec(text)) !== null) {
+            if (m.index > last) container.appendChild(document.createTextNode(text.slice(last, m.index)));
+            const a = document.createElement('a');
+            a.href = m[0];
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = m[0];
+            container.appendChild(a);
+            last = urlRe.lastIndex;
+        }
+        if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    async function unlockIfReady() {
+        if (Date.now() < PUBLISH_MS) return;
+        try {
+            let jsonUrl = '/Data/Services.json';
+            try {
+                const cfg = await getIni('/settings/global.ini');
+                if (cfg && cfg.JsonService) jsonUrl = cfg.JsonService;
+            } catch (e) {}
+            const res = await fetch(jsonUrl, { cache: 'default' });
+            if (!res.ok) return;
+            const items = await res.json();
+            if (!Array.isArray(items)) return;
+            const item = items.find(s => String(s['ID'] ?? s['標題'] ?? '').trim() === ITEM_ID);
+            if (!item) return;
+
+            const noticeItem = document.querySelector('.notice-item');
+            const bodyEl = document.querySelector('.notice-item .detail-body');
+            if (bodyEl) {
+                renderSafeBody(bodyEl, String(item['貼文內容'] || item['內容'] || '暫無內容'));
+            }
+            if (noticeItem) {
+                const oldLinks = noticeItem.querySelector('.compendium-links');
+                if (oldLinks) oldLinks.remove();
+                const posturl = item['連結'] || item['貼文連結'] || '';
+                let urlArray = [];
+                if (Array.isArray(posturl)) urlArray = posturl;
+                else if (typeof posturl === 'string' && posturl.trim() !== '') urlArray = posturl.split(/[\\s,\\n]+/).filter(u => u.trim() !== '');
+                if (urlArray.length > 0) {
+                    const div = document.createElement('div');
+                    div.className = 'compendium-links';
+                    const isImages = urlArray.every(u => /\\.(jpg|jpeg|png|webp|gif|svg)(\\?.*)?$/i.test(u) || u.startsWith('pic/') || u.startsWith('ghoststory/pic/'));
+                    const label = document.createElement('span');
+                    label.textContent = isImages ? '相關圖片：' : '相關文章：';
+                    div.appendChild(label);
+                    urlArray.forEach(u => {
+                        const s = String(u).trim();
+                        if (isImages) {
+                            const img = document.createElement('img');
+                            img.src = /^(https?:)?\\/\\//.test(s) ? s : (s.startsWith('pic/') ? '/ghoststory/' + s : (s.startsWith('ghoststory/pic/') ? '/' + s : s));
+                            img.alt = TITLE_TEXT;
+                            img.loading = 'lazy';
+                            img.onerror = () => { img.style.display = 'none'; };
+                            div.appendChild(img);
+                        } else {
+                            const m = s.match(/\\/ghoststory\\/article\\/\\?id=([^&\\s]+)/i);
+                            const href = m ? '/ghoststory/article/' + m[1] + '.html?from=compendium'
+                                : (/ghoststory\\/article\\//.test(s) ? s + (s.includes('?') ? '&' : '?') + 'from=compendium' : s);
+                            const a = document.createElement('a');
+                            a.href = href;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                            a.textContent = '篇章蟲洞';
+                            div.appendChild(a);
+                        }
+                    });
+                    noticeItem.appendChild(div);
+                }
+            }
+        } catch (e) { console.warn('自動載入預約彙典內容失敗:', e); }
+    }
+
+    window.addEventListener('DOMContentLoaded', unlockIfReady);
+</script>`;
+}
+
 // ---- 彙典靜態頁 ----
 export function buildCompendiumHtml(item) {
 	if (!item) return null;
-	if (!isPublished(item)) return null;
 	const id = String(item['ID'] ?? item['標題'] ?? '').trim();
 	if (!id) return null;
 
@@ -353,32 +441,42 @@ export function buildCompendiumHtml(item) {
 	const desc = descOf(raw) || '超自然現象彙典彙整各種真實靈界紀實案例。';
 	const pageUrl = `${siteBase()}/${serviceDetailPath(id)}`;
 	const imgUrl = `${siteBase()}/GhostKowtow.jpg`;
-	const body = linkify(raw || '暫無內容');
 
-	const posturl = item['連結'] || item['貼文連結'] || '';
-	let urlArray = [];
-	if (Array.isArray(posturl)) urlArray = posturl;
-	else if (typeof posturl === 'string' && posturl.trim() !== '') urlArray = posturl.split(/[\s,\n]+/).filter(u => u.trim() !== '');
-
+	const published = isPublished(item);
+	const publishMs = parsePublishMs(item);
+	const dateStr = formatDate(item['發佈日期']);
+	let body = '';
 	let linksHtml = '';
-	if (urlArray.length > 0) {
-		const isImages = urlArray.every(u => /\.(jpg|jpeg|png|webp|gif|svg)(\?.*)?$/i.test(u) || u.startsWith('pic/') || u.startsWith('ghoststory/pic/'));
-		if (isImages) {
-			linksHtml = '<div class="compendium-links"><span>相關圖片：</span>' + urlArray.map(u => {
-				const src = rootRelAll(String(u).trim());
-				const path = /^(https?:)?\/\//.test(src) ? src : (src.startsWith('pic/') ? '/ghoststory/' + src : (src.startsWith('ghoststory/pic/') ? '/' + src : src));
-				return `<img src="${escapeHtml(path)}" alt="${escapeHtml(title)}" style="max-width:100%; border-radius:8px; margin:6px 0; display:block;" loading="lazy" onerror="this.style.display='none'">`;
-			}).join('') + '</div>';
-		} else {
-			linksHtml = '<div class="compendium-links"><span>相關文章：</span>' + urlArray.map(u => {
-				const url = String(u).trim();
-				const m = url.match(/\/ghoststory\/article\/\?id=([^&\s]+)/i);
-				const href = m
-					? '/ghoststory/article/' + m[1] + '.html?from=compendium'
-					: (/ghoststory\/article\//.test(url) ? url + (url.includes('?') ? '&' : '?') + 'from=compendium' : url);
-				return `<a href="${escapeHtml(rootRelAll(href))}" target="_blank" rel="noopener noreferrer">篇章蟲洞</a>`;
-			}).join('') + '</div>';
+
+	if (published) {
+		body = linkify(raw || '暫無內容');
+
+		const posturl = item['連結'] || item['貼文連結'] || '';
+		let urlArray = [];
+		if (Array.isArray(posturl)) urlArray = posturl;
+		else if (typeof posturl === 'string' && posturl.trim() !== '') urlArray = posturl.split(/[\s,\n]+/).filter(u => u.trim() !== '');
+
+		if (urlArray.length > 0) {
+			const isImages = urlArray.every(u => /\.(jpg|jpeg|png|webp|gif|svg)(\?.*)?$/i.test(u) || u.startsWith('pic/') || u.startsWith('ghoststory/pic/'));
+			if (isImages) {
+				linksHtml = '<div class="compendium-links"><span>相關圖片：</span>' + urlArray.map(u => {
+					const src = rootRelAll(String(u).trim());
+					const path = /^(https?:)?\/\//.test(src) ? src : (src.startsWith('pic/') ? '/ghoststory/' + src : (src.startsWith('ghoststory/pic/') ? '/' + src : src));
+					return `<img src="${escapeHtml(path)}" alt="${escapeHtml(title)}" style="max-width:100%; border-radius:8px; margin:6px 0; display:block;" loading="lazy" onerror="this.style.display='none'">`;
+				}).join('') + '</div>';
+			} else {
+				linksHtml = '<div class="compendium-links"><span>相關文章：</span>' + urlArray.map(u => {
+					const url = String(u).trim();
+					const m = url.match(/\/ghoststory\/article\/\?id=([^&\s]+)/i);
+					const href = m
+						? '/ghoststory/article/' + m[1] + '.html?from=compendium'
+						: (/ghoststory\/article\//.test(url) ? url + (url.includes('?') ? '&' : '?') + 'from=compendium' : url);
+					return `<a href="${escapeHtml(rootRelAll(href))}" target="_blank" rel="noopener noreferrer">篇章蟲洞</a>`;
+				}).join('') + '</div>';
+			}
 		}
+	} else {
+		body = `<div style="padding:18px 16px; border-radius:8px; border:1px dashed #8b7355; text-align:center;">⏳ 本篇內容尚未發佈（預計發佈時間：${escapeHtml(dateStr)}），敬請期待。</div>`;
 	}
 
 	const back = id.startsWith('Ability_')
@@ -453,7 +551,7 @@ ${ARTICLE_BODY_REGION(escapeHtml(back.href), escapeHtml(back.text), 'detail-wrap
 <footer>
     <p>&copy; 2026 鬼磕頭. All Rights Reserved.</p>
 </footer>
-${ARTICLE_INTERACT}
+${ARTICLE_INTERACT}${(!published && publishMs !== null) ? '\n' + buildCompendiumUnlockScript(id, publishMs, titleText) : ''}
 <script src="../Javascript/cloud.js?v=20261012"></script>
 </body>
 </html>
