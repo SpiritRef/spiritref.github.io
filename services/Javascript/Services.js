@@ -1,4 +1,4 @@
-import * as Global from '/Javascript/global.js?v=20261124c';
+import * as Global from '/Javascript/global.js?v=20261204';
 
 window.addEventListener('pageshow', (e) => { if (e.persisted) refreshFromVersion(); });
 

@@ -296,3 +296,46 @@ if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/logi
 		window.addEventListener('load', boot, { once: true });
 	}
 }
+
+// ---------- 全站選單「靈異日誌」有聲開門轉場串接 ----------
+if (typeof window !== 'undefined' && !window.__spiritGateMenuBound && !window.location.pathname.startsWith('/login/')) {
+	window.__spiritGateMenuBound = true;
+
+	// 在非 ghoststory 頁面於閒置時預載開門轉場腳本與樣式，確保點擊選單當下可同步有聲播放
+	if (!window.location.pathname.includes('/ghoststory')) {
+		const ensureGateAssets = () => {
+			if (!document.querySelector('link[href*="/ghoststory/CSS/gate.css"], link[href*="CSS/gate.css"]')) {
+				const link = document.createElement('link');
+				link.rel = 'stylesheet';
+				link.href = '/ghoststory/CSS/gate.css?v=20261204';
+				document.head.appendChild(link);
+			}
+			if (typeof window.openSpiritGate !== 'function' && !document.querySelector('script[src*="/ghoststory/Javascript/gate.js"], script[src*="Javascript/gate.js"]')) {
+				const s = document.createElement('script');
+				s.src = '/ghoststory/Javascript/gate.js?v=20261204';
+				document.body.appendChild(s);
+			}
+		};
+		if ('requestIdleCallback' in window) {
+			window.requestIdleCallback(ensureGateAssets, { timeout: 1500 });
+		} else {
+			window.addEventListener('load', ensureGateAssets, { once: true });
+		}
+	}
+
+	// 攔截右上角選單中前往 /ghoststory/ 的點擊，享有與首頁入口相同的 100% 有聲轉場
+	document.addEventListener('click', (e) => {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		if (window.location.pathname.includes('/ghoststory')) return;
+		const anchor = e.target && e.target.closest ? e.target.closest('#menuContainer a[href*="/ghoststory"]') : null;
+		if (!anchor) return;
+		let opened = false;
+		try { opened = !!sessionStorage.getItem('spirit_gate_opened_v2'); } catch (err) {}
+		if (!opened && typeof window.openSpiritGate === 'function') {
+			e.preventDefault();
+			const menu = document.getElementById('menuContainer');
+			if (menu) menu.classList.remove('show-menu');
+			window.openSpiritGate({ redirectUrl: anchor.href, mustSound: true });
+		}
+	});
+}

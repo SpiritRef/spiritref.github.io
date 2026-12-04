@@ -20,7 +20,7 @@
 	<link rel="stylesheet" href="/CSS/global.css?v=20261012">
     <link rel="stylesheet" href="CSS/Services.css?v=20261124b">
     <link rel="stylesheet" href="CSS/cloud.css?v=20261011">
-    <link rel="stylesheet" href="/ghoststory/CSS/gate.css?v=20261125">
+    <link rel="stylesheet" href="/ghoststory/CSS/gate.css?v=20261204">
     <style>
         /* 首頁內容框：淺灰半透明＋黑字（公告板、卡片維持原樣） */
         .container { background: rgba(216, 213, 208, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #222222; border-radius: 16px; }
@@ -195,7 +195,7 @@
 <footer>
 	<p>&copy; 2026 鬼磕頭. All Rights Reserved.</p>
 </footer>
-<script type="module" src="Javascript/Services.js?v=20261124c"></script>
+<script type="module" src="Javascript/Services.js?v=20261204"></script>
 <script src="Javascript/cloud.js?v=20261124b"></script>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-PSE2H8VSBQ"></script>
@@ -206,11 +206,13 @@
 
   gtag('config', 'G-PSE2H8VSBQ');
 </script>
-<script src="/ghoststory/Javascript/gate.js?v=20261125"></script>
+<script src="/ghoststory/Javascript/gate.js?v=20261204"></script>
 <script>
 	function goToNovelWithGateEffect(e) {
 	    if (e && e.preventDefault) e.preventDefault();
-	    if (typeof window.openSpiritGate === 'function') {
+	    let opened = false;
+	    try { opened = !!sessionStorage.getItem('spirit_gate_opened_v2'); } catch (err) {}
+	    if (!opened && typeof window.openSpiritGate === 'function') {
 	        window.openSpiritGate({ redirectUrl: '../ghoststory/', mustSound: true });
 	    } else {
 	        window.location.href = '../ghoststory/';

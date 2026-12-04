@@ -1,5 +1,5 @@
 /* ==========================================================================
-   靈界之門：天與地 (電影級高清影片穿梭)
+   靈界之門：天與地 (電影級高清影片穿梭 - iOS WebKit 相容強化版)
    ========================================================================== */
 #spirit-gate-overlay {
     position: fixed;
@@ -39,8 +39,8 @@
 /* 控制按鈕群組 (頂部右側) */
 .gate-controls-group {
     position: absolute;
-    top: max(18px, env(safe-area-inset-top) + 12px);
-    right: max(18px, env(safe-area-inset-right) + 12px);
+    top: max(18px, calc(env(safe-area-inset-top) + 12px));
+    right: max(18px, calc(env(safe-area-inset-right) + 12px));
     display: flex;
     gap: 10px;
     z-index: 100;
@@ -85,10 +85,33 @@
     50% { transform: scale(1.06); border-color: #ffd700; }
 }
 
+/* iOS 低耗電模式備援：當系統完全禁止自動播放時顯示的中央啟動提示 */
+.gate-tap-play-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 90;
+    background: rgba(15, 15, 20, 0.78);
+    color: #fff8e7;
+    border: 1px solid rgba(255, 215, 100, 0.7);
+    padding: 14px 28px;
+    border-radius: 30px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 215, 100, 0.35);
+    white-space: nowrap;
+    animation: soundBtnPulse 2s infinite ease-in-out;
+}
+
 /* 底部提示文字 */
 .gate-enter-hint {
     position: absolute;
-    bottom: max(22px, env(safe-area-inset-bottom) + 14px);
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
     left: 50%;
     transform: translateX(-50%);
     color: rgba(255, 255, 255, 0.85);
@@ -107,7 +130,7 @@
 }
 
 /* 行動端優化 */
-@media (max-width: 600px) or (orientation: portrait) {
+@media (max-width: 600px), (orientation: portrait) {
     .gate-video-player {
         object-fit: cover; /* 手機直屏完美滿版 */
     }
