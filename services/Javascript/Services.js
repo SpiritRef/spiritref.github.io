@@ -276,9 +276,13 @@ function renderCompendium() {
             })()
             : "";
         
+        const titleText = `第${cnNum(qNumber)}章 ${q}`;
+        const titleInner = item["ID"]
+            ? `<a href="./compendium/${encodeURIComponent(item["ID"])}.html">${titleText}</a>`
+            : titleText;
         return `
             <div class="card" style="margin-bottom: 20px;">
-                <h3>第${cnNum(qNumber)}章 ${q}</h3>
+                <h3>${titleInner}</h3>
                 <p>${a}</p>
                 ${linksHtml}
             </div>
@@ -298,12 +302,18 @@ function renderServices(data) {
         container.innerHTML = '<p style="text-align: center; grid-column: 1/-1;">專業服務整理中。</p>';
         return;
     }
-    const html = data.map((item, index) => `
+    const html = data.map((item, index) => {
+        const title = item["標題"] || '專業服務';
+        const titleInner = item["ID"]
+            ? `<a href="./ability/${encodeURIComponent(item["ID"])}.html">${title}</a>`
+            : title;
+        return `
         <div class="card">
-            <h3>${item["標題"] || '專業服務'}</h3>
+            <h3>${titleInner}</h3>
             <p>${Global.linkify(item["貼文內容"] || '歡迎洽詢。').replace(/\n/g, '<br>')}</p>
         </div>
-    `).join('');
+    `;
+    }).join('');
     // 比對 HTML 變更，內容完全一致時不重繪 DOM，消除初始載入的 CLS 版面跳動
     if (container.dataset.renderedHtml !== html) {
         container.dataset.renderedHtml = html;

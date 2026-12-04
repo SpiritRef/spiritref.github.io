@@ -41,10 +41,18 @@
     <div class="container">
         <h1>此路不通</h1>
         <p>您似乎誤入了迷霧之中...<br>將在 <span id="timer" class="countdown">3</span> 秒後帶您回到人間。</p>
-        <p><a href="/services/" class="link">直接返回官網首頁</a></p>
+        <p><a id="backLink" href="/services/" class="link">直接返回官網首頁</a></p>
     </div>
 
     <script>
+        const isGhostStory = window.location.pathname.toLowerCase().startsWith('/ghoststory');
+        const targetUrl = isGhostStory ? '/ghoststory/' : '/services/';
+        const backLink = document.getElementById('backLink');
+        if (backLink && isGhostStory) {
+            backLink.href = targetUrl;
+            backLink.textContent = '直接返回日誌首頁';
+        }
+
         let timeLeft = 3;
         const timerElement = document.getElementById('timer');
         
@@ -53,8 +61,7 @@
             timerElement.textContent = timeLeft;
             if (timeLeft <= 0) {
                 clearInterval(countdown);
-                // window.location.href = "/services/";
-                window.location.replace("/services/");
+                window.location.replace(targetUrl);
             }
         }, 1000);
     </script>

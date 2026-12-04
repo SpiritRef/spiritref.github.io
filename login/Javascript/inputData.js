@@ -367,7 +367,7 @@ window.sendData = async function() {
 				const svcRes = await ghRead(pat, JSON_REPO, svcPath);
 				services = Array.isArray(svcRes.data) ? svcRes.data : null;
 			}
-			const { buildSitemapXml, buildSitemapHtml } = await import('/Javascript/sitemap.js?v=20261204c');
+			const { buildSitemapXml, buildSitemapHtml } = await import('/Javascript/sitemap.js?v=20261204d');
 			const sitemapXml = buildSitemapXml(posts, services);
 			const smApi = `https://api.github.com/repos/${GITHUB_USER}/${JSON_REPO}/contents/sitemap.xml`;
 			const smG = await fetch(smApi, { headers: ghHeaders(pat) });
