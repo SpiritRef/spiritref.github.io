@@ -1,6 +1,6 @@
 import { getIni, getCombinedId } from '/Javascript/global.js?v=20261124c';
-import { buildSitemapXml } from '/Javascript/sitemap.js?v=20261124b';
-import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261204';
+import { buildSitemapXml, buildSitemapHtml } from '/Javascript/sitemap.js?v=20261204c';
+import { buildArticleHtml, buildCompendiumHtml, isPublished, serviceDetailPath, initSiteBase } from '/Javascript/buildArticle.js?v=20261204c';
 import { GITHUB_USER, JSON_REPO, ghHeaders, toB64, fromB64, fetchJson, netInfo } from '/Javascript/adminCommon.js?v=20261212';
 import { getSupabase } from './adminAuth.js?v=20261212';
 
@@ -205,7 +205,7 @@ async function buildStaticPagesToSync(pat, posts, services, changePostIds, chang
 	for (const p of (posts || [])) {
 		const pid = String(p['PostID'] ?? '');
 		if (!forceAll && !changePostIds.has(pid)) continue;
-		const html = buildArticleHtml(p);
+		const html = buildArticleHtml(p, posts);
 		if (!html) continue;
 		const path = `ghoststory/article/${getCombinedId(p)}.html`;
 		try {
@@ -246,6 +246,18 @@ async function gcDeleteStale(pat, posts, services) {
 // 只重建有變更的靜態頁（供外部呼叫）；saveAll 內部改為自行組裝成同一個批次
 async function syncStaticPages(pat, posts, services, changePostIds, changeSvcIds, forceAll) {
 	const { toWrite, skipped } = await buildStaticPagesToSync(pat, posts, services, changePostIds, changeSvcIds, forceAll);
+	if (forceAll) {
+		try {
+			const smXml = buildSitemapXml(posts, services);
+			if (smXml && (await ghDiffRemote(pat, JSON_REPO, 'sitemap.xml', smXml)) === 'different') {
+				toWrite.push({ path: 'sitemap.xml', content: smXml, message: 'Sync sitemap.xml' });
+			}
+			const smHtml = buildSitemapHtml(posts, services);
+			if (smHtml && (await ghDiffRemote(pat, JSON_REPO, 'sitemap.html', smHtml)) === 'different') {
+				toWrite.push({ path: 'sitemap.html', content: smHtml, message: 'Sync sitemap.html' });
+			}
+		} catch (e) { console.warn('重產靜態頁同步 sitemap 失敗:', e); }
+	}
 	let commit = null;
 	if (toWrite.length > 0) {
 		commit = await ghBatchCommit(pat, toWrite, `Sync static pages（${toWrite.length} 個）`);
@@ -375,6 +387,11 @@ async function saveAll() {
 			if (sitemapXml) {
 				const d = await ghDiffRemote(pat, JSON_REPO, 'sitemap.xml', sitemapXml);
 				if (d === 'different') batchFiles.push({ path: 'sitemap.xml', content: sitemapXml });
+			}
+			const sitemapHtml = buildSitemapHtml(postsForSitemap, servicesForSitemap);
+			if (sitemapHtml) {
+				const dh = await ghDiffRemote(pat, JSON_REPO, 'sitemap.html', sitemapHtml);
+				if (dh === 'different') batchFiles.push({ path: 'sitemap.html', content: sitemapHtml });
 			}
 		} catch (e) { console.warn('sitemap 更新失敗（不影響本體）:', e); }
 		// 4. 靜態頁比對（只放有差異的）

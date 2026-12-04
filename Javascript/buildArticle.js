@@ -56,9 +56,19 @@ export function formatDate(raw) {
 
 export function parsePublishMs(post) {
 	const raw = post && post['發佈日期'];
+	if (raw == null || raw === '') return null;
 	const d = (typeof raw === 'number') ? new Date((raw - 25569) * 86400 * 1000)
 		: new Date(String(raw).replace(/\//g, '-').replace(' ', 'T'));
 	return isNaN(d.getTime()) ? null : d.getTime();
+}
+
+function toIsoDate(raw) {
+	if (raw == null || raw === '') return null;
+	const d = (typeof raw === 'number') ? new Date((raw - 25569) * 86400 * 1000)
+		: new Date(String(raw).replace(/\//g, '-').replace(' ', 'T'));
+	if (isNaN(d.getTime())) return null;
+	const pad = (n) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}+08:00`;
 }
 
 export function isPublished(post) {
@@ -93,6 +103,20 @@ function rootRelAll(u) {
 	return own ? s.split(own).join('/') : s;
 }
 
+const SHARE_AND_NAV_STYLE = `.share-bar { margin-top: 28px; padding-top: 16px; border-top: 1px dashed var(--border-color, #dcbfa2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.share-label { font-size: 0.9rem; color: var(--text-date, #6e5a49); font-weight: 600; }
+.share-btn { height: 38px; padding: 0 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none !important; border: none; font-family: inherit; line-height: 1; transition: transform 0.2s, opacity 0.2s; box-sizing: border-box; }
+.share-btn:hover { transform: translateY(-1px); opacity: 0.92; }
+.share-line { background: #06C755; color: #ffffff !important; box-shadow: 0 2px 8px rgba(6, 199, 85, 0.25); }
+.share-copy { background: #4a2e1b; color: #ffffff !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); }
+body.dark-mode .share-copy { background: #332c24; border: 1px solid #8b7355; color: #f5f5f5 !important; }
+.art-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.art-nav-link { display: block; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-color, #e0d4c0); background: var(--bg-main, #f9f6f0); color: var(--text-body, #333333) !important; text-decoration: none !important; font-size: 0.9rem; line-height: 1.5; transition: border-color 0.2s, transform 0.2s; }
+.art-nav-link:hover { border-color: #8b7355; transform: translateY(-1px); }
+.art-nav-dir { display: block; font-size: 0.78rem; color: var(--text-date, #65676b); margin-bottom: 4px; font-weight: 700; }
+.art-nav-title { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) { .art-nav { grid-template-columns: 1fr; } }`;
+
 const ARTICLE_STYLE = `:root {
     --bg-main: #f0f2f5; --bg-card: #ffffff; --text-title: #1c1e21; --text-body: #333333;
     --text-date: #65676b; --border-color: #eeeeee; --base-size: 1.1rem;
@@ -106,6 +130,7 @@ h1#art-title { font-size: 1.5rem; line-height: 1.4; color: var(--text-title); ma
 .top-controls { display: flex; align-items: center; gap: 10px; margin: 0; flex-wrap: wrap; }
 .btn-ui { padding: 6px 12px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-body); border-radius: 6px; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; }
 .full-img { width: 100%; max-width: 100%; height: auto; display: block; margin: 20px auto; border-radius: 8px; }
+${SHARE_AND_NAV_STYLE}
 @media (max-width: 600px) { .article-container { width: 100%; margin-top: 0; border-radius: 0; padding: 15px; } h1#art-title { font-size: 1.3rem; } }`;
 
 const ARTICLE_BODY_REGION = (backHref, backText, containerClass = 'article-container') => `<div class="expandable-menu-container" id="menuContainer">
@@ -176,6 +201,34 @@ const ARTICLE_INTERACT = `<script type="module">
         }
         document.documentElement.style.setProperty('--base-size', currentFS + 'rem');
     }
+    window.copyPageUrl = async (btn) => {
+        const cleanUrl = window.location.href.split('#')[0];
+        let ok = false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(cleanUrl);
+                ok = true;
+            }
+        } catch (e) {}
+        if (!ok) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = cleanUrl;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (e) {}
+        }
+        if (btn && ok) {
+            const orig = btn.innerText;
+            btn.innerText = '✅ 已複製連結！';
+            btn.disabled = true;
+            setTimeout(() => { btn.innerText = orig; btn.disabled = false; }, 2000);
+        }
+    };
     window.addEventListener('DOMContentLoaded', () => {
         applySettings();
         const from = new URLSearchParams(window.location.search).get('from');
@@ -188,12 +241,56 @@ const ARTICLE_INTERACT = `<script type="module">
     });
 </script>`;
 
-const ARTICLE_FOOTER = `<footer>\n    <p>&copy; 2026 鬼磕頭日誌 | 靈界紀實. All Rights Reserved.</p>\n</footer>`;
+function buildShareBarHtml(pageUrl) {
+	const lineShareUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(pageUrl)}`;
+	return `
+    <div class="share-bar">
+        <span class="share-label">分享文章：</span>
+        <a class="share-btn share-line" href="${escapeHtml(lineShareUrl)}" target="_blank" rel="noopener noreferrer" aria-label="分享到 LINE">💬 分享到 LINE</a>
+        <button type="button" class="share-btn share-copy" onclick="copyPageUrl(this)" aria-label="複製文章連結">🔗 複製連結</button>
+    </div>`;
+}
 
-function articleHead({ title, desc, pageUrl, ogType, imgUrl }) {
+function buildPrevNextHtml(post, allPosts) {
+	if (!Array.isArray(allPosts) || allPosts.length === 0 || !isPublished(post)) return '';
+	if (String(post['標題'] || '').includes('公告')) return '';
+	const curId = String(post['PostID']);
+	const pubList = allPosts.filter(p => p && p['PostID'] != null && isPublished(p) && !String(p['標題'] || '').includes('公告'));
+	pubList.sort((a, b) => {
+		const msA = parsePublishMs(a) ?? 0;
+		const msB = parsePublishMs(b) ?? 0;
+		if (msA !== msB) return msA - msB;
+		return (Number(a['PostID']) || 0) - (Number(b['PostID']) || 0);
+	});
+	const idx = pubList.findIndex(p => String(p['PostID']) === curId);
+	if (idx === -1) return '';
+	const prev = idx > 0 ? pubList[idx - 1] : null;
+	const next = idx < pubList.length - 1 ? pubList[idx + 1] : null;
+	if (!prev && !next) return '';
+
+	const labelOf = (p) => {
+		const t = String(p['標題'] || '無標題').trim();
+		const snippet = plainText(p['貼文內容'] || '').slice(0, 18);
+		return snippet ? `${t} ${snippet}…` : t;
+	};
+	const prevHtml = prev
+		? `<a class="art-nav-link" href="/ghoststory/article/${encodeURIComponent(getCombinedId(prev))}.html"><span class="art-nav-dir">← 上一篇</span><span class="art-nav-title">${escapeHtml(labelOf(prev))}</span></a>`
+		: `<div></div>`;
+	const nextHtml = next
+		? `<a class="art-nav-link" href="/ghoststory/article/${encodeURIComponent(getCombinedId(next))}.html" style="text-align:right;"><span class="art-nav-dir">下一篇 →</span><span class="art-nav-title">${escapeHtml(labelOf(next))}</span></a>`
+		: `<div></div>`;
+	return `\n    <nav class="art-nav" aria-label="文章上下篇導覽">${prevHtml}${nextHtml}</nav>`;
+}
+
+const ARTICLE_FOOTER = `<footer>\n    <p>&copy; 2026 鬼磕頭日誌 | 靈界紀實. All Rights Reserved. · <a href="/sitemap.html" style="color: inherit; text-decoration: underline;">網站地圖</a></p>\n</footer>`;
+
+function articleHead({ title, desc, pageUrl, ogType, imgUrl, jsonLdObj }) {
 	const t = escapeHtml(title);
 	const d = escapeHtml(desc);
 	const img = escapeHtml(imgUrl);
+	const ldTag = jsonLdObj
+		? `\n    <script type="application/ld+json">${JSON.stringify(jsonLdObj).replace(/</g, '\\u003c')}</script>`
+		: '';
 	return `<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -214,7 +311,7 @@ function articleHead({ title, desc, pageUrl, ogType, imgUrl }) {
     <meta name="twitter:title" content="${t} | 鬼磕頭日誌">
     <meta name="twitter:description" content="${d}">
     <meta name="twitter:image" content="${img}">
-    <link rel="canonical" href="${pageUrl}">
+    <link rel="canonical" href="${pageUrl}">${ldTag}
 
 	<link rel="stylesheet" href="/CSS/global.css?v=20261011">
     <link rel="stylesheet" href="/ghoststory/CSS/postFB.css?v=20261011">`;
@@ -294,7 +391,7 @@ function buildScheduledUnlockScript(postId, publishMs, title) {
 </script>`;
 }
 
-export function buildArticleHtml(post) {
+export function buildArticleHtml(post, allPosts = null) {
 	if (!post || !post['PostID']) return null;
 
 	const id = getCombinedId(post);
@@ -307,6 +404,23 @@ export function buildArticleHtml(post) {
 
 	const published = isPublished(post);
 	const dateStr = formatDate(post['發佈日期']);
+	const isoDate = toIsoDate(post['發佈日期']);
+	const jsonLdObj = {
+		'@context': 'https://schema.org',
+		'@type': 'BlogPosting',
+		headline: title,
+		description: desc,
+		image: [firstImg],
+		author: { '@type': 'Person', name: '鬼磕頭' },
+		publisher: {
+			'@type': 'Organization',
+			name: '鬼磕頭 | 靈界紀實',
+			logo: { '@type': 'ImageObject', url: `${siteBase()}/GhostKowtow.jpg` }
+		},
+		mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl }
+	};
+	if (isoDate) jsonLdObj.datePublished = isoDate;
+
 	let imgTags = '';
 	let bodyHtml = '';
 	let scheduledScript = '';
@@ -322,7 +436,10 @@ export function buildArticleHtml(post) {
 		}
 	}
 
-	return `${articleHead({ title, desc, pageUrl, ogType: 'article', imgUrl: firstImg })}
+	const shareHtml = buildShareBarHtml(pageUrl);
+	const prevNextHtml = buildPrevNextHtml(post, allPosts);
+
+	return `${articleHead({ title, desc, pageUrl, ogType: 'article', imgUrl: firstImg, jsonLdObj })}
     <style>
 ${ARTICLE_STYLE}
     </style>
@@ -331,7 +448,7 @@ ${ARTICLE_STYLE}
 ${ARTICLE_BODY_REGION('/ghoststory/', '紀實首頁')}
 ${articleBodyOpen(title, dateStr)}
     <div id="art-images">${imgTags}</div>
-    <div id="art-body" class="full-content">${bodyHtml}</div>
+    <div id="art-body" class="full-content">${bodyHtml}</div>${shareHtml}${prevNextHtml}
 </div>
 
 ${ARTICLE_FOOTER}
@@ -507,7 +624,27 @@ body.dark-mode .detail-title { color: #f5f5f5; border-bottom-color: #5c5245; }
 body.dark-mode .notice-item { background: linear-gradient(135deg, rgba(66, 56, 45, 0.72) 0%, rgba(54, 45, 36, 0.72) 100%); border-color: #6f5f4c; border-left-color: #a8895e; color: #e8ded0; }
 body.dark-mode .detail-body { color: #e8ded0; }
 body.dark-mode .compendium-links { border-top-color: #4a4238; color: #a89a8a; }
+${SHARE_AND_NAV_STYLE}
 @media (max-width: 720px) { body { padding: 10px; } .detail-wrap { padding: 12px; } .detail-title { font-size: 1.3rem; letter-spacing: 0.5px; } .detail-body { padding-left: 0; } .back-home { height: 32px; font-size: 0.85rem; } }`;
+
+	const isoDate = toIsoDate(item['發佈日期']);
+	const compendiumLdObj = {
+		'@context': 'https://schema.org',
+		'@type': 'Article',
+		headline: titleText,
+		description: desc,
+		image: [imgUrl],
+		author: { '@type': 'Organization', name: '鬼磕頭' },
+		publisher: {
+			'@type': 'Organization',
+			name: '鬼磕頭 | 靈界紀實',
+			logo: { '@type': 'ImageObject', url: `${siteBase()}/GhostKowtow.jpg` }
+		},
+		mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl }
+	};
+	if (isoDate) compendiumLdObj.datePublished = isoDate;
+	const compendiumLdJson = JSON.stringify(compendiumLdObj).replace(/</g, '\\u003c');
+	const shareHtml = buildShareBarHtml(pageUrl);
 
 	return `<!DOCTYPE html>
 <html lang="zh-Hant">
@@ -530,6 +667,7 @@ body.dark-mode .compendium-links { border-top-color: #4a4238; color: #a89a8a; }
     <meta name="twitter:description" content="${escapeHtml(desc)}">
     <meta name="twitter:image" content="${escapeHtml(imgUrl)}">
     <link rel="canonical" href="${pageUrl}">
+    <script type="application/ld+json">${compendiumLdJson}</script>
     <link rel="stylesheet" href="/CSS/global.css?v=20261012">
     <link rel="stylesheet" href="../CSS/Services.css?v=20261012">
     <link rel="stylesheet" href="../CSS/cloud.css?v=20261012">
@@ -545,11 +683,11 @@ ${ARTICLE_BODY_REGION(escapeHtml(back.href), escapeHtml(back.text), 'detail-wrap
     <div class="notice-item">
         <div class="detail-body">${body}</div>
         ${linksHtml}
-    </div>
+    </div>${shareHtml}
 </div>
 
 <footer>
-    <p>&copy; 2026 鬼磕頭. All Rights Reserved.</p>
+    <p>&copy; 2026 鬼磕頭. All Rights Reserved. · <a href="/sitemap.html" style="color: inherit; text-decoration: underline;">網站地圖</a></p>
 </footer>
 ${ARTICLE_INTERACT}${(!published && publishMs !== null) ? '\n' + buildCompendiumUnlockScript(id, publishMs, titleText) : ''}
 <script src="../Javascript/cloud.js?v=20261012"></script>

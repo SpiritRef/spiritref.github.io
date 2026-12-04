@@ -354,18 +354,20 @@ window.sendData = async function() {
 			await ghWrite(pat, JSON_REPO, VERSION_PATH, ver, `Sync version (post)`, v.sha);
 		} catch (ve) { console.warn("版本戳寫入失敗（不影響本文）:", ve); }
 
-		// 自動更新 sitemap.xml（文章有變更時）
+		// 自動更新 sitemap.xml 與 sitemap.html（文章有變更時）
+		let latestPostsForStatic = null;
 		try {
 			const cfg = await (await import('/Javascript/global.js')).getIni('/settings/global.ini');
 			const svcPath = cfg?.JsonService ? String(cfg.JsonService).replace(/^\//, '') : '';
 			const postsRes = await ghRead(pat, JSON_REPO, JSON_PATH);
 			const posts = Array.isArray(postsRes.data) ? postsRes.data : [];
+			latestPostsForStatic = posts;
 			let services = null;
 			if (svcPath) {
 				const svcRes = await ghRead(pat, JSON_REPO, svcPath);
 				services = Array.isArray(svcRes.data) ? svcRes.data : null;
 			}
-			const { buildSitemapXml } = await import('/Javascript/sitemap.js');
+			const { buildSitemapXml, buildSitemapHtml } = await import('/Javascript/sitemap.js?v=20261204c');
 			const sitemapXml = buildSitemapXml(posts, services);
 			const smApi = `https://api.github.com/repos/${GITHUB_USER}/${JSON_REPO}/contents/sitemap.xml`;
 			const smG = await fetch(smApi, { headers: ghHeaders(pat) });
@@ -378,18 +380,30 @@ window.sendData = async function() {
 				smResult = await ghWrite(pat, JSON_REPO, 'sitemap.xml', sitemapXml, `inputData save sitemap`, smSha);
 			}
 			if (smResult !== 'ok') throw new Error('sitemap 寫入失敗: ' + smResult);
+
+			const sitemapHtml = buildSitemapHtml(posts, services);
+			const smhApi = `https://api.github.com/repos/${GITHUB_USER}/${JSON_REPO}/contents/sitemap.html`;
+			const smhG = await fetch(smhApi, { headers: ghHeaders(pat) });
+			let smhSha = null;
+			if (smhG.ok) smhSha = (await smhG.json()).sha;
+			let smhResult = await ghWrite(pat, JSON_REPO, 'sitemap.html', sitemapHtml, `inputData save sitemap.html`, smhSha);
+			if (smhResult === 'conflict') {
+				const smhG2 = await fetch(smhApi, { headers: ghHeaders(pat) });
+				if (smhG2.ok) smhSha = (await smhG2.json()).sha;
+				await ghWrite(pat, JSON_REPO, 'sitemap.html', sitemapHtml, `inputData save sitemap.html`, smhSha);
+			}
 		} catch (se) { console.warn("sitemap 更新失敗（不影響本文）:", se); }
 
 		// 產生新文章的靜態頁（與後台前台同步，讓 LINE/Google 直接看到內容）
 		try {
 			const newPost = publishedPost; // 剛附加的文章
 			if (newPost) {
-				const { buildArticleHtml, getCombinedId, initSiteBase } = await import('/Javascript/buildArticle.js?v=20261204');
+				const { buildArticleHtml, getCombinedId, initSiteBase } = await import('/Javascript/buildArticle.js?v=20261204c');
 				try {
 					const cfg = await (await import('/Javascript/global.js')).getIni('/settings/global.ini');
 					if (cfg && cfg.SITE_BASE) initSiteBase(cfg.SITE_BASE);
 				} catch (e) {}
-				const html = buildArticleHtml(newPost);
+				const html = buildArticleHtml(newPost, latestPostsForStatic);
 				if (html) {
 					const staticPath = 'ghoststory/article/' + getCombinedId(newPost) + '.html';
 					const staticApi = `https://api.github.com/repos/${GITHUB_USER}/${JSON_REPO}/contents/${staticPath}`;

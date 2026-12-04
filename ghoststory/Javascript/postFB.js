@@ -241,12 +241,13 @@ function renderList(posts) {
     list.innerHTML = '';
     
     posts.forEach(post => {
-        const card = document.createElement('div');
-        card.className = 'post-card';
-        
         const dateStr = formatDate(post["發佈日期"]);
         const urlId = getCombinedId(post);
         const isFav = favorites.includes(urlId);
+
+        const card = document.createElement('a');
+        card.className = 'post-card';
+        card.href = `article/${urlId}.html`;
 
         let imgData = post["圖片網址"] || post["圖片"] || "";
         let imgHtml = "";
@@ -278,9 +279,6 @@ function renderList(posts) {
             ${imgHtml} 
         `;
 
-        card.onclick = () => {
-            window.location.href = `article/${urlId}.html`;
-        };
         list.appendChild(card);
     });
 }
@@ -321,6 +319,7 @@ function changePage(step) {
 }
 
 function toggleFavorite(postId, event) {
+    event.preventDefault();
     event.stopPropagation(); 
     const index = favorites.indexOf(postId);
     if (index > -1) favorites.splice(index, 1);
